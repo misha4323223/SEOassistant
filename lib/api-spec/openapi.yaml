@@ -3,20 +3,27 @@ info:
   # Do not change the title, if the title changes, the import paths will be broken
   title: Api
   version: 0.1.0
-  description: API specification
+  description: SEO Tool API
 servers:
   - url: /api
     description: Base API path
 tags:
   - name: health
     description: Health operations
+  - name: site
+    description: Site configuration
+  - name: audit
+    description: SEO page audit
+  - name: keywords
+    description: Keyword tracking
+  - name: content
+    description: AI content generation
 paths:
   /healthz:
     get:
       operationId: healthCheck
       tags: [health]
       summary: Health check
-      description: Returns server health status
       responses:
         "200":
           description: Healthy
@@ -24,6 +31,267 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+
+  /site-config:
+    get:
+      operationId: getSiteConfig
+      tags: [site]
+      summary: Get site configuration
+      responses:
+        "200":
+          description: Site config
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SiteConfig"
+    post:
+      operationId: saveSiteConfig
+      tags: [site]
+      summary: Save site configuration
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SaveSiteConfigBody"
+      responses:
+        "200":
+          description: Updated config
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SiteConfig"
+
+  /audits:
+    get:
+      operationId: listAudits
+      tags: [audit]
+      summary: List SEO audit history
+      responses:
+        "200":
+          description: List of audits
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/AuditResult"
+    post:
+      operationId: runAudit
+      tags: [audit]
+      summary: Run SEO audit on a URL
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RunAuditBody"
+      responses:
+        "201":
+          description: Audit result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuditResult"
+
+  /audits/summary:
+    get:
+      operationId: getAuditSummary
+      tags: [audit]
+      summary: Overall SEO health summary
+      responses:
+        "200":
+          description: SEO summary stats
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuditSummary"
+
+  /audits/{id}:
+    get:
+      operationId: getAudit
+      tags: [audit]
+      summary: Get single audit by ID
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Audit result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuditResult"
+        "404":
+          description: Not found
+    delete:
+      operationId: deleteAudit
+      tags: [audit]
+      summary: Delete audit
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Deleted
+
+  /keywords:
+    get:
+      operationId: listKeywords
+      tags: [keywords]
+      summary: List tracked keywords
+      responses:
+        "200":
+          description: Keywords list
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Keyword"
+    post:
+      operationId: createKeyword
+      tags: [keywords]
+      summary: Add a keyword to track
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateKeywordBody"
+      responses:
+        "201":
+          description: Created keyword
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Keyword"
+
+  /keywords/stats:
+    get:
+      operationId: getKeywordStats
+      tags: [keywords]
+      summary: Keyword statistics overview
+      responses:
+        "200":
+          description: Keyword stats
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/KeywordStats"
+
+  /keywords/{id}:
+    patch:
+      operationId: updateKeyword
+      tags: [keywords]
+      summary: Update keyword position/data
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateKeywordBody"
+      responses:
+        "200":
+          description: Updated keyword
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Keyword"
+        "404":
+          description: Not found
+    delete:
+      operationId: deleteKeyword
+      tags: [keywords]
+      summary: Remove keyword
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Deleted
+
+  /content:
+    get:
+      operationId: listContent
+      tags: [content]
+      summary: List generated content
+      responses:
+        "200":
+          description: Content list
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/GeneratedContent"
+    post:
+      operationId: generateContent
+      tags: [content]
+      summary: Generate SEO content with AI
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/GenerateContentBody"
+      responses:
+        "201":
+          description: Generated content
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GeneratedContent"
+
+  /content/{id}:
+    get:
+      operationId: getContent
+      tags: [content]
+      summary: Get single generated content
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Generated content
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GeneratedContent"
+        "404":
+          description: Not found
+    delete:
+      operationId: deleteContent
+      tags: [content]
+      summary: Delete generated content
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Deleted
+
 components:
   schemas:
     HealthStatus:
@@ -34,3 +302,255 @@ components:
       required:
         - status
 
+    SiteConfig:
+      type: object
+      properties:
+        id:
+          type: integer
+        domain:
+          type: string
+        siteName:
+          type: string
+        targetKeywords:
+          type: ["string", "null"]
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - domain
+        - siteName
+        - createdAt
+        - updatedAt
+
+    SaveSiteConfigBody:
+      type: object
+      properties:
+        domain:
+          type: string
+        siteName:
+          type: string
+        targetKeywords:
+          type: ["string", "null"]
+      required:
+        - domain
+        - siteName
+
+    AuditResult:
+      type: object
+      properties:
+        id:
+          type: integer
+        url:
+          type: string
+        score:
+          type: integer
+        title:
+          type: ["string", "null"]
+        titleLength:
+          type: ["integer", "null"]
+        metaDescription:
+          type: ["string", "null"]
+        metaDescriptionLength:
+          type: ["integer", "null"]
+        h1Count:
+          type: integer
+        h2Count:
+          type: integer
+        imagesWithoutAlt:
+          type: integer
+        wordCount:
+          type: integer
+        loadTime:
+          type: ["integer", "null"]
+        issues:
+          type: string
+        recommendations:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - url
+        - score
+        - h1Count
+        - h2Count
+        - imagesWithoutAlt
+        - wordCount
+        - issues
+        - recommendations
+        - createdAt
+
+    RunAuditBody:
+      type: object
+      properties:
+        url:
+          type: string
+      required:
+        - url
+
+    AuditSummary:
+      type: object
+      properties:
+        totalAudits:
+          type: integer
+        averageScore:
+          type: number
+        lastAuditScore:
+          type: ["integer", "null"]
+        topIssues:
+          type: array
+          items:
+            type: string
+        scoreHistory:
+          type: array
+          items:
+            $ref: "#/components/schemas/ScoreHistoryItem"
+      required:
+        - totalAudits
+        - averageScore
+        - topIssues
+        - scoreHistory
+
+    ScoreHistoryItem:
+      type: object
+      properties:
+        date:
+          type: string
+        score:
+          type: integer
+        url:
+          type: string
+      required:
+        - date
+        - score
+        - url
+
+    Keyword:
+      type: object
+      properties:
+        id:
+          type: integer
+        keyword:
+          type: string
+        position:
+          type: ["integer", "null"]
+        previousPosition:
+          type: ["integer", "null"]
+        searchVolume:
+          type: ["integer", "null"]
+        difficulty:
+          type: ["integer", "null"]
+        targetUrl:
+          type: ["string", "null"]
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - keyword
+        - createdAt
+        - updatedAt
+
+    CreateKeywordBody:
+      type: object
+      properties:
+        keyword:
+          type: string
+        position:
+          type: ["integer", "null"]
+        searchVolume:
+          type: ["integer", "null"]
+        difficulty:
+          type: ["integer", "null"]
+        targetUrl:
+          type: ["string", "null"]
+      required:
+        - keyword
+
+    UpdateKeywordBody:
+      type: object
+      properties:
+        position:
+          type: ["integer", "null"]
+        previousPosition:
+          type: ["integer", "null"]
+        searchVolume:
+          type: ["integer", "null"]
+        difficulty:
+          type: ["integer", "null"]
+        targetUrl:
+          type: ["string", "null"]
+
+    KeywordStats:
+      type: object
+      properties:
+        totalKeywords:
+          type: integer
+        top10Count:
+          type: integer
+        top3Count:
+          type: integer
+        averagePosition:
+          type: ["number", "null"]
+        improvingCount:
+          type: integer
+        decliningCount:
+          type: integer
+      required:
+        - totalKeywords
+        - top10Count
+        - top3Count
+        - improvingCount
+        - decliningCount
+
+    GeneratedContent:
+      type: object
+      properties:
+        id:
+          type: integer
+        keyword:
+          type: string
+        contentType:
+          type: string
+        title:
+          type: string
+        content:
+          type: string
+        metaDescription:
+          type: string
+        language:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - keyword
+        - contentType
+        - title
+        - content
+        - metaDescription
+        - language
+        - createdAt
+
+    GenerateContentBody:
+      type: object
+      properties:
+        keyword:
+          type: string
+        contentType:
+          type: string
+          enum: [article, meta, title, description]
+        language:
+          type: string
+      required:
+        - keyword
+        - contentType
