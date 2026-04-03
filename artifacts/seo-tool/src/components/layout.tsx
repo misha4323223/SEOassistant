@@ -8,6 +8,7 @@ import {
   Activity,
   Menu,
   X,
+  Globe,
 } from "lucide-react";
 
 interface LayoutProps {
@@ -17,6 +18,7 @@ interface LayoutProps {
 const navItems = [
   { href: "/", label: "Дашборд", icon: BarChart },
   { href: "/audit", label: "Аудит страниц", icon: Activity },
+  { href: "/pages", label: "Страницы сайта", icon: Globe },
   { href: "/keywords", label: "Ключевые слова", icon: Search },
   { href: "/content", label: "Генерация контента", icon: FileText },
   { href: "/settings", label: "Настройки", icon: Settings },

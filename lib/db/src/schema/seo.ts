@@ -53,6 +53,26 @@ export const insertKeywordSchema = createInsertSchema(keywordsTable).omit({ id: 
 export type InsertKeyword = z.infer<typeof insertKeywordSchema>;
 export type Keyword = typeof keywordsTable.$inferSelect;
 
+export const seoPagesTable = pgTable("seo_pages", {
+  id: serial("id").primaryKey(),
+  pagePath: text("page_path").notNull(),
+  pageName: text("page_name").notNull(),
+  title: text("title"),
+  metaDescription: text("meta_description"),
+  h1: text("h1"),
+  ogTitle: text("og_title"),
+  ogDescription: text("og_description"),
+  canonical: text("canonical"),
+  jsonLd: text("json_ld"),
+  status: text("status").notNull().default("draft"),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow().$onUpdate(() => new Date()),
+});
+
+export const insertSeoPageSchema = createInsertSchema(seoPagesTable).omit({ id: true, createdAt: true, updatedAt: true });
+export type InsertSeoPage = z.infer<typeof insertSeoPageSchema>;
+export type SeoPage = typeof seoPagesTable.$inferSelect;
+
 export const generatedContentTable = pgTable("generated_content", {
   id: serial("id").primaryKey(),
   keyword: text("keyword").notNull(),
