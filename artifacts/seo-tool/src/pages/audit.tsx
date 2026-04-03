@@ -93,7 +93,7 @@ export default function PageAudit() {
           <p className="text-xs text-muted-foreground mt-2">
             Можно вводить без https:// — например,{" "}
             <span className="font-mono text-foreground/60">mysite.ru/page</span>.
-            Анализ занимает ~15 сек (AI формирует рекомендации).
+            Анализ занимает ~30 сек — не закрывайте страницу, GPT формирует подробные рекомендации.
           </p>
         </CardContent>
       </Card>
