@@ -185,21 +185,22 @@ HTTPS: ${d.isHttps ? "да" : "НЕТ — критично!"}
   try {
     const response = await openai.chat.completions.create({
       model: "gpt-5.2",
+      max_completion_tokens: 4096,
       messages: [{ role: "user", content: prompt }],
-      temperature: 0.4,
-      max_tokens: 3000,
     });
 
     const raw = response.choices[0]?.message?.content || "{}";
-    // Strip potential markdown code block wrappers
     const cleaned = raw.replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/i, "").trim();
     const parsed = JSON.parse(cleaned);
-    return {
-      issues: Array.isArray(parsed.issues) ? parsed.issues : [],
-      recommendations: Array.isArray(parsed.recommendations) ? parsed.recommendations : [],
-    };
+    if (Array.isArray(parsed.issues) && parsed.issues.length > 0) {
+      return {
+        issues: parsed.issues as string[],
+        recommendations: Array.isArray(parsed.recommendations) ? parsed.recommendations as string[] : [],
+      };
+    }
+    throw new Error("Empty AI response");
   } catch (e) {
-    // Fallback to basic issues if AI fails
+    console.error("[audit] AI analysis failed, using basic fallback:", e);
     return generateBasicAnalysis(d);
   }
 }
@@ -207,19 +208,88 @@ HTTPS: ${d.isHttps ? "да" : "НЕТ — критично!"}
 function generateBasicAnalysis(d: TechnicalData): { issues: string[]; recommendations: string[] } {
   const issues: string[] = [];
   const recommendations: string[] = [];
-  if (!d.isHttps) issues.push("Сайт работает по HTTP — это негативно влияет на ранжирование.");
-  if (d.isNoIndex) issues.push(`Страница закрыта от индексации (robots: ${d.robotsMeta}).`);
-  if (!d.title) issues.push("Отсутствует тег <title>.");
-  else if (d.titleLength && (d.titleLength < 30 || d.titleLength > 60))
-    issues.push(`Заголовок некорректной длины: ${d.titleLength} символов (норма 50–60). Текст: "${d.title}"`);
-  if (!d.metaDescription) issues.push("Отсутствует мета-описание.");
-  if (d.h1Count === 0) issues.push("Нет тега H1.");
-  if (d.h1Count > 1) issues.push(`Несколько H1 тегов: ${d.h1Count} шт.`);
-  if (d.wordCount < 300) issues.push(`Мало контента: ${d.wordCount} слов.`);
-  if (d.imagesWithoutAlt > 0) issues.push(`${d.imagesWithoutAlt} изображений без alt.`);
-  if (!d.hasCanonical) issues.push("Нет canonical тега.");
-  if (!(d.ogTitle || d.ogDescription)) issues.push("Open Graph теги отсутствуют.");
-  recommendations.push("Исправьте критические проблемы в порядке убывания важности.");
+  const isSpa = d.wordCount < 50 && d.h1Count === 0;
+
+  if (isSpa) {
+    issues.push(`⚠️ Сайт использует JavaScript-рендеринг (SPA/React/Vue). При сканировании обнаружено только ${d.wordCount} слов — это статическая «оболочка» страницы. Поисковые роботы Яндекса и Google могут испытывать трудности с индексацией такого сайта. Проверьте в Яндекс.Вебмастере и Google Search Console как именно выглядит кэшированная версия страницы.`);
+    recommendations.push("🎯 ПРИОРИТЕТНЫЙ ПЛАН: Поскольку сайт использует JavaScript, основной контент не виден статическим сканерам. Убедитесь что включён Server-Side Rendering (SSR) или Static Site Generation (SSG). Проверьте рендеринг через Google Search Console → Проверка URL → Просмотр страницы.");
+  }
+
+  if (!d.isHttps) {
+    issues.push("Сайт работает по незащищённому протоколу HTTP. Google с 2018 года использует HTTPS как фактор ранжирования — сайты без SSL получают пометку «Небезопасно» в браузере и теряют позиции. Немедленно установите SSL-сертификат (бесплатный Let's Encrypt доступен у большинства хостингов).");
+    recommendations.push("Установите SSL-сертификат через панель управления хостингом. После установки настройте 301-редирект с http:// на https://. Обновите все внутренние ссылки и укажите HTTPS-адрес в Яндекс.Вебмастере и Google Search Console.");
+  }
+
+  if (d.isNoIndex) {
+    issues.push(`КРИТИЧНО: Страница закрыта от индексации тегом robots="${d.robotsMeta}". Это означает что поисковики НЕ будут показывать её в результатах поиска. Скорее всего это случайность или ошибка в настройках.`);
+    recommendations.push("Немедленно уберите 'noindex' из мета-тега robots в коде страницы. Найдите в <head> тег <meta name=\"robots\" content=\"noindex\"> и удалите его или замените на <meta name=\"robots\" content=\"index, follow\">. После исправления запросите переобход в Яндекс.Вебмастере.");
+  }
+
+  if (!d.title) {
+    issues.push("Отсутствует тег <title> — это один из самых важных SEO-факторов. Title отображается как заголовок в результатах поиска и напрямую влияет на кликабельность (CTR) и ранжирование. Без него поисковик сам придумает заголовок — обычно некачественный.");
+    recommendations.push("Добавьте в <head> страницы уникальный тег <title>. Формула: Ключевое слово + Описание + Бренд. Длина: 50–60 символов. Пример: <title>Купить мерч Гудтаймс — официальный магазин | Booomerangs</title>");
+  } else if (d.titleLength && d.titleLength > 60) {
+    issues.push(`Title слишком длинный: ${d.titleLength} символов (норма 50–60). Google и Яндекс обрежут его в выдаче после 60 символов, и пользователь увидит неполный заголовок — это снижает CTR. Текущий текст: "${d.title}"`);
+    recommendations.push(`Сократите title до 60 символов. Оставьте самое важное: ключевое слово и уникальное торговое предложение. Уберите лишние слова и повторы.`);
+  } else if (d.titleLength && d.titleLength < 30) {
+    issues.push(`Title слишком короткий: ${d.titleLength} символов (норма 50–60). Короткий заголовок не даёт поисковику достаточно информации о странице и недоиспользует доступное пространство. Текущий: "${d.title}"`);
+    recommendations.push("Расширьте title до 50–60 символов: добавьте ключевые слова, город, уникальное преимущество или название бренда.");
+  }
+
+  if (!d.metaDescription) {
+    issues.push("Отсутствует meta description. Это описание показывается под заголовком в поисковой выдаче — прямо влияет на кликабельность. Без него Google/Яндекс возьмут случайный текст со страницы, что выглядит непрофессионально и снижает CTR на 5–30%.");
+    recommendations.push("Добавьте <meta name=\"description\" content=\"...\"> в <head>. Длина: 150–160 символов. Включите ключевое слово, уникальное предложение и призыв к действию. Пример: «Официальный магазин мерча Гудтаймс, Молодость внутри, Драгни. Широкий выбор, быстрая доставка по России. Заказывайте сейчас!»");
+  } else if (d.metaDescriptionLength && d.metaDescriptionLength > 160) {
+    issues.push(`Meta description слишком длинный: ${d.metaDescriptionLength} символов (норма до 160). Поисковик обрежет его, и пользователь увидит текст с многоточием — это выглядит небрежно.`);
+    recommendations.push("Сократите мета-описание до 155–160 символов. Оставьте самую важную информацию и призыв к действию в начале текста.");
+  }
+
+  if (d.h1Count === 0 && !isSpa) {
+    issues.push("Отсутствует тег H1 — главный заголовок страницы. H1 сообщает поисковику о чём эта страница. Без него алгоритм хуже понимает тематику и релевантность страницы запросам пользователей.");
+    recommendations.push("Добавьте один тег H1 с основным ключевым словом в начало основного контента страницы. H1 должен быть один и содержать главный запрос, по которому продвигается страница.");
+  } else if (d.h1Count > 1) {
+    issues.push(`На странице ${d.h1Count} тега H1 — это нарушение структуры. Поисковик не может определить главный заголовок, что размывает семантику страницы.`);
+    recommendations.push("Оставьте только один H1 с главным ключевым словом. Все остальные заголовки переделайте в H2 или H3.");
+  }
+
+  if (d.wordCount < 300 && !isSpa) {
+    issues.push(`Мало текстового контента: ~${d.wordCount} слов. Google и Яндекс считают страницы с менее чем 300 словами «тонким контентом» (thin content) и понижают их в выдаче. Конкуренты с более подробными страницами будут выше.`);
+    recommendations.push("Увеличьте объём полезного текстового контента до 500–1000 слов. Добавьте описания товаров/услуг, FAQ, преимущества, отзывы. Текст должен отвечать на вопросы пользователей, а не быть набором ключевых слов.");
+  }
+
+  if (d.imagesWithoutAlt > 0) {
+    issues.push(`${d.imagesWithoutAlt} из ${d.totalImages} изображений не имеют атрибута alt. Alt-текст — это описание картинки для поисковика. Без него изображения не участвуют в поиске по картинкам и ухудшают доступность сайта.`);
+    recommendations.push(`Добавьте атрибут alt к каждому изображению. Описывайте что на картинке, включайте ключевые слова где уместно. Пример: alt="мерч Гудтаймс — худи белое с принтом". Избегайте alt="image1.jpg" или пустых alt.`);
+  }
+
+  if (!d.hasCanonical) {
+    issues.push("Нет canonical тега. Без него поисковик может посчитать несколько версий страницы (с www, без www, с разными параметрами URL) дублями и размыть «вес» между ними. Это особенно критично для интернет-магазинов с фильтрами.");
+    recommendations.push("Добавьте в <head>: <link rel=\"canonical\" href=\"https://ваш-домен.ru/текущая-страница/\">. URL должен быть абсолютным и указывать на предпочтительную версию страницы.");
+  }
+
+  if (!d.hasViewport) {
+    issues.push("Нет мета-тега viewport. Без него страница некорректно отображается на мобильных устройствах. Google использует Mobile-First индексирование — сначала сканирует мобильную версию. Сайт без viewport получит штраф в мобильной выдаче.");
+    recommendations.push("Добавьте в <head>: <meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\">. Это обязательный тег для любого современного сайта.");
+  }
+
+  if (!(d.ogTitle || d.ogDescription || d.ogImage)) {
+    issues.push("Отсутствуют Open Graph теги (og:title, og:description, og:image). Когда ссылкой на ваш сайт делятся в ВКонтакте, Telegram, WhatsApp — она отображается без картинки и с некрасивым описанием. Это снижает переходы из социальных сетей.");
+    recommendations.push("Добавьте в <head> Open Graph теги:\n<meta property=\"og:title\" content=\"Заголовок страницы\">\n<meta property=\"og:description\" content=\"Описание 150-160 символов\">\n<meta property=\"og:image\" content=\"https://сайт.ru/картинка.jpg\">\n<meta property=\"og:url\" content=\"https://сайт.ru/страница\">");
+  }
+
+  if (!d.hasStructuredData) {
+    recommendations.push("Добавьте структурированные данные JSON-LD для расширенных сниппетов в поиске. Для магазина используйте схему Product, Organization, BreadcrumbList. Это позволяет показывать рейтинги, цены и хлебные крошки прямо в результатах Яндекса и Google.");
+  }
+
+  if (d.internalLinks === 0 && d.wordCount > 100 && !isSpa) {
+    issues.push("Нет внутренних ссылок на страницу или со страницы. Внутренняя перелинковка помогает поисковому роботу обходить сайт и передаёт «вес» между страницами. Изолированные страницы хуже индексируются.");
+    recommendations.push("Добавьте ссылки на 3–5 связанных страниц вашего сайта. Используйте естественные анкоры с ключевыми словами. Также убедитесь что на эту страницу ведут ссылки с других разделов сайта.");
+  }
+
+  if (recommendations.length === 0) {
+    recommendations.push("🎯 ПРИОРИТЕТНЫЙ ПЛАН: Исправьте найденные проблемы в порядке убывания важности: сначала HTTPS и noindex, затем title и description, потом H1 и контент. После каждого исправления дайте 2–4 недели для переиндексации.");
+  }
+
   return { issues, recommendations };
 }
 
