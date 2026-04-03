@@ -8,9 +8,8 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/hooks/use-toast";
 import {
-  Search, Loader2, Trash2, ChevronRight, Activity, AlertTriangle,
-  CheckCircle2, ArrowLeft, Globe, Image, Link2, ShieldCheck, ShieldX,
-  FileCode, Share2, Eye, Info,
+  Search, Loader2, Trash2, Activity, AlertTriangle,
+  CheckCircle2, ArrowLeft, Eye, Sparkles, ChevronDown, ChevronUp, Info,
 } from "lucide-react";
 import { format } from "date-fns";
 import { ru } from "date-fns/locale";
@@ -36,13 +35,13 @@ export default function PageAudit() {
     if (!targetUrl.startsWith("http")) targetUrl = `https://${targetUrl}`;
     runAudit.mutate({ data: { url: targetUrl } }, {
       onSuccess: (data) => {
-        toast({ title: "Аудит завершён", description: `Страница проверена. Балл: ${data.score}/100` });
+        toast({ title: "Аудит завершён", description: `Балл: ${data.score}/100 — AI-анализ готов` });
         setUrl("");
         setSelectedAuditId(data.id);
         queryClient.invalidateQueries({ queryKey: getListAuditsQueryKey() });
       },
       onError: () => {
-        toast({ title: "Ошибка аудита", description: "Не удалось загрузить страницу. Проверьте URL.", variant: "destructive" });
+        toast({ title: "Ошибка", description: "Не удалось загрузить страницу. Проверьте URL.", variant: "destructive" });
       },
     });
   };
@@ -58,19 +57,21 @@ export default function PageAudit() {
     });
   };
 
-  const showDetail = selectedAudit || auditLoading;
+  const showDetail = selectedAudit || auditLoading || runAudit.isPending;
 
   return (
     <div className="space-y-5 animate-in fade-in slide-in-from-bottom-4 duration-500">
       <div>
         <h1 className="text-2xl md:text-3xl font-bold tracking-tight">Аудит страниц</h1>
-        <p className="text-muted-foreground mt-1 text-sm">Введите адрес любой страницы вашего сайта для полного SEO-анализа.</p>
+        <p className="text-muted-foreground mt-1 text-sm">
+          Полный SEO-анализ с AI-рекомендациями для продвижения в Яндексе и Google.
+        </p>
       </div>
 
       {/* URL Input */}
-      <Card className="bg-card border-primary/30 shadow-sm">
+      <Card className="bg-card border-primary/30">
         <CardContent className="pt-4 pb-4">
-          <p className="text-xs text-muted-foreground mb-2.5 font-semibold uppercase tracking-wider">
+          <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-2.5">
             Адрес страницы для проверки
           </p>
           <form onSubmit={handleRunAudit} className="flex flex-col sm:flex-row gap-3">
@@ -80,27 +81,29 @@ export default function PageAudit() {
                 placeholder="например: mysite.ru или https://mysite.ru/about"
                 value={url}
                 onChange={(e) => setUrl(e.target.value)}
-                className="pl-9 bg-secondary/50 border-border h-11 font-mono placeholder:font-sans placeholder:text-muted-foreground/60"
+                className="pl-9 bg-secondary/50 h-11 font-mono placeholder:font-sans placeholder:text-muted-foreground/60"
               />
             </div>
             <Button type="submit" size="lg" className="h-11 px-6 shrink-0" disabled={runAudit.isPending || !url}>
               {runAudit.isPending
-                ? <><Loader2 className="h-4 w-4 animate-spin mr-2" />Проверка...</>
+                ? <><Loader2 className="h-4 w-4 animate-spin mr-2" />Анализирую...</>
                 : <><Activity className="h-4 w-4 mr-2" />Запустить аудит</>}
             </Button>
           </form>
           <p className="text-xs text-muted-foreground mt-2">
-            Вводите с https:// или без — например, <span className="font-mono text-foreground/60">mysite.ru/page</span>
+            Можно вводить без https:// — например,{" "}
+            <span className="font-mono text-foreground/60">mysite.ru/page</span>.
+            Анализ занимает ~15 сек (AI формирует рекомендации).
           </p>
         </CardContent>
       </Card>
 
       {/* Split view */}
-      <div className="flex flex-col md:flex-row gap-4 md:gap-5">
-        {/* History list */}
+      <div className="flex flex-col md:flex-row gap-4">
+        {/* History */}
         <Card
-          className={`md:w-1/3 flex flex-col overflow-hidden bg-card border-border ${showDetail ? "hidden md:flex" : "flex"}`}
-          style={{ maxHeight: "60vh" }}
+          className={`md:w-80 flex-shrink-0 flex flex-col overflow-hidden bg-card border-border ${showDetail ? "hidden md:flex" : "flex"}`}
+          style={{ maxHeight: "65vh" }}
         >
           <CardHeader className="py-3 px-4 border-b border-border shrink-0 bg-secondary/20">
             <CardTitle className="text-sm">История проверок</CardTitle>
@@ -121,7 +124,7 @@ export default function PageAudit() {
                       : "bg-card border-transparent hover:bg-secondary/50"
                   }`}
                 >
-                  <div className="overflow-hidden">
+                  <div className="overflow-hidden min-w-0">
                     <div className="flex items-center gap-2">
                       <ScoreBadge score={audit.score} />
                       <span className="font-mono text-xs text-muted-foreground truncate">
@@ -134,7 +137,7 @@ export default function PageAudit() {
                   </div>
                   <Button
                     variant="ghost" size="icon"
-                    className="h-8 w-8 opacity-0 group-hover:opacity-100 text-muted-foreground hover:text-destructive transition-opacity shrink-0"
+                    className="h-8 w-8 opacity-0 group-hover:opacity-100 text-muted-foreground hover:text-destructive transition-opacity shrink-0 ml-2"
                     onClick={(e) => handleDelete(audit.id, e)}
                     disabled={deleteAudit.isPending}
                   >
@@ -146,31 +149,41 @@ export default function PageAudit() {
           </div>
         </Card>
 
-        {/* Detail view */}
-        <Card
-          className={`md:w-2/3 flex flex-col overflow-hidden bg-card border-border ${showDetail ? "flex" : "hidden md:flex"}`}
-          style={{ minHeight: "300px" }}
-        >
-          {auditLoading ? (
-            <div className="p-6 space-y-4">
-              <Skeleton className="h-8 w-3/4" />
-              <Skeleton className="h-20 w-full" />
-              <div className="grid grid-cols-3 gap-3">{[1,2,3].map(i=><Skeleton key={i} className="h-20"/>)}</div>
-              <Skeleton className="h-40 w-full" />
-            </div>
+        {/* Detail */}
+        <div className={`flex-1 min-w-0 ${showDetail ? "block" : "hidden md:block"}`}>
+          {auditLoading || runAudit.isPending ? (
+            <AuditSkeleton scanning={runAudit.isPending} />
           ) : !selectedAudit ? (
-            <div className="flex-1 flex items-center justify-center text-muted-foreground flex-col gap-4 p-8">
-              <Activity className="h-12 w-12 opacity-20" />
-              <p className="text-center text-sm">Выберите проверку слева или запустите новый аудит</p>
-            </div>
+            <Card className="bg-card border-border" style={{ minHeight: "300px" }}>
+              <div className="flex-1 flex items-center justify-center text-muted-foreground flex-col gap-4 p-12">
+                <Activity className="h-12 w-12 opacity-20" />
+                <p className="text-center text-sm">Выберите проверку слева или запустите новый аудит</p>
+              </div>
+            </Card>
           ) : (
-            <div className="overflow-y-auto flex-1">
-              <AuditDetail audit={selectedAudit} onBack={() => setSelectedAuditId(null)} />
-            </div>
+            <AuditDetail audit={selectedAudit} onBack={() => setSelectedAuditId(null)} />
           )}
-        </Card>
+        </div>
       </div>
     </div>
+  );
+}
+
+function AuditSkeleton({ scanning }: { scanning: boolean }) {
+  return (
+    <Card className="bg-card border-border p-6 space-y-5">
+      {scanning && (
+        <div className="flex items-center gap-3 p-4 rounded-lg bg-primary/10 border border-primary/30 text-primary text-sm font-medium">
+          <Loader2 className="h-4 w-4 animate-spin shrink-0" />
+          Загружаю страницу и анализирую SEO... GPT формирует рекомендации (~15 сек)
+        </div>
+      )}
+      <Skeleton className="h-8 w-2/3" />
+      <Skeleton className="h-24 w-full" />
+      <div className="grid grid-cols-3 gap-3">{[1,2,3,4,5,6].map(i=><Skeleton key={i} className="h-20"/>)}</div>
+      <Skeleton className="h-32 w-full" />
+      <Skeleton className="h-32 w-full" />
+    </Card>
   );
 }
 
@@ -178,153 +191,216 @@ function AuditDetail({ audit, onBack }: { audit: any; onBack: () => void }) {
   const issues: string[] = JSON.parse(audit.issues || "[]");
   const recommendations: string[] = JSON.parse(audit.recommendations || "[]");
 
-  const titleOk = audit.titleLength >= 30 && audit.titleLength <= 60;
-  const descOk = audit.metaDescriptionLength >= 70 && audit.metaDescriptionLength <= 160;
-  const h1Ok = audit.h1Count === 1;
+  // Split priority plan from other recommendations
+  const priorityRec = recommendations.find(r => r.startsWith("🎯"));
+  const otherRecs = recommendations.filter(r => !r.startsWith("🎯"));
 
-  // Google SERP preview
+  const titleOk = !!(audit.titleLength && audit.titleLength >= 30 && audit.titleLength <= 60);
+  const descOk = !!(audit.metaDescriptionLength && audit.metaDescriptionLength >= 70 && audit.metaDescriptionLength <= 160);
+
   const previewTitle = audit.title
     ? (audit.title.length > 60 ? audit.title.slice(0, 57) + "..." : audit.title)
     : "Заголовок страницы не указан";
   const previewDesc = audit.metaDescription
     ? (audit.metaDescription.length > 160 ? audit.metaDescription.slice(0, 157) + "..." : audit.metaDescription)
-    : "Мета-описание не указано — Google сгенерирует его автоматически из текста страницы.";
+    : "Мета-описание не указано — Google и Яндекс сгенерируют его автоматически.";
   const previewUrl = audit.url.replace(/^https?:\/\//, "").split("?")[0];
 
   return (
-    <div className="p-4 md:p-6 space-y-6">
+    <div className="space-y-5">
       {/* Mobile back */}
       <button className="flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground md:hidden" onClick={onBack}>
         <ArrowLeft className="h-4 w-4" /> Назад к списку
       </button>
 
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between border-b border-border pb-4 gap-3">
-        <div>
-          <div className="flex items-center gap-3 mb-1">
-            <ScoreBadge score={audit.score} size="lg" />
-            <h2 className="text-base md:text-xl font-bold truncate max-w-[240px] md:max-w-sm" title={audit.url}>
-              {audit.url.replace(/^https?:\/\//, "")}
-            </h2>
-          </div>
-          <p className="text-xs text-muted-foreground font-mono">
-            Проверено {format(new Date(audit.createdAt), "d MMMM yyyy, HH:mm", { locale: ru })}
-          </p>
-        </div>
-        <div className="flex gap-4 text-sm">
+      {/* Score header */}
+      <Card className="bg-card border-border p-4 md:p-5">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
-            <div className="text-xs text-muted-foreground">Загрузка</div>
-            <div className="font-mono font-bold text-primary">{audit.loadTime ? `${audit.loadTime} мс` : "—"}</div>
+            <div className="flex items-center gap-3 mb-1">
+              <ScoreBadge score={audit.score} size="lg" />
+              <span className="font-bold text-base md:text-xl truncate max-w-xs" title={audit.url}>
+                {audit.url.replace(/^https?:\/\//, "")}
+              </span>
+            </div>
+            <p className="text-xs text-muted-foreground font-mono">
+              {format(new Date(audit.createdAt), "d MMMM yyyy, HH:mm", { locale: ru })}
+            </p>
           </div>
-          <div>
-            <div className="text-xs text-muted-foreground">Слов</div>
-            <div className="font-mono font-bold">{audit.wordCount}</div>
+          <div className="flex gap-5 text-sm shrink-0">
+            <Metric label="Загрузка" value={audit.loadTime ? `${audit.loadTime} мс` : "—"} />
+            <Metric label="Слов" value={audit.wordCount} />
+            <Metric label="Проблем" value={issues.length} alert={issues.length > 0} />
           </div>
         </div>
-      </div>
+      </Card>
 
-      {/* Google Preview */}
-      <div className="space-y-2">
-        <h3 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider flex items-center gap-2">
-          <Eye className="h-3.5 w-3.5" /> Превью в Google
-        </h3>
+      {/* Priority plan from AI */}
+      {priorityRec && (
+        <Card className="bg-primary/5 border-primary/30 p-4 md:p-5">
+          <div className="flex gap-3">
+            <Sparkles className="h-5 w-5 text-primary shrink-0 mt-0.5" />
+            <div>
+              <p className="text-xs font-semibold text-primary uppercase tracking-wider mb-2">
+                Приоритетный план от AI
+              </p>
+              <p className="text-sm leading-relaxed">{priorityRec.replace(/^🎯\s*ПРИОРИТЕТНЫЙ ПЛАН:\s*/i, "")}</p>
+            </div>
+          </div>
+        </Card>
+      )}
+
+      {/* Google/Yandex preview */}
+      <Card className="bg-card border-border p-4 md:p-5">
+        <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider flex items-center gap-2 mb-3">
+          <Eye className="h-3.5 w-3.5" /> Превью в поисковой выдаче
+        </p>
         <div className="rounded-lg border border-border bg-background p-4">
           <div className="text-xs text-green-600 dark:text-green-400 font-mono mb-0.5 truncate">{previewUrl}</div>
-          <div className={`text-base font-medium mb-1 ${!audit.title ? "text-muted-foreground italic" : "text-blue-500 dark:text-blue-400"}`}>
+          <div className={`text-[15px] font-medium mb-1 leading-snug ${!audit.title ? "text-muted-foreground italic" : "text-blue-400 dark:text-blue-400"}`}>
             {previewTitle}
           </div>
-          <div className={`text-sm leading-snug ${!audit.metaDescription ? "text-muted-foreground italic" : "text-foreground/80"}`}>
+          <div className={`text-sm leading-relaxed ${!audit.metaDescription ? "text-muted-foreground italic" : "text-foreground/75"}`}>
             {previewDesc}
           </div>
         </div>
-      </div>
+        {(!audit.title || !audit.metaDescription) && (
+          <p className="text-xs text-yellow-500 mt-2 flex items-center gap-1.5">
+            <Info className="h-3.5 w-3.5 shrink-0" />
+            Отсутствующие теги снижают CTR (кликабельность) в поиске
+          </p>
+        )}
+      </Card>
 
-      {/* Stats grid */}
-      <div className="space-y-2">
-        <h3 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Ключевые метрики</h3>
+      {/* Metrics */}
+      <Card className="bg-card border-border p-4 md:p-5">
+        <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-3">Ключевые метрики</p>
         <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-          <StatBox label="Title" value={audit.titleLength ?? "—"} suffix="симв." target="50–60" ok={titleOk} missing={!audit.title} />
-          <StatBox label="Description" value={audit.metaDescriptionLength ?? "—"} suffix="симв." target="150–160" ok={descOk} missing={!audit.metaDescription} />
+          <StatBox label="Title" value={audit.titleLength ?? "—"} suffix="симв." target="50–60"
+            ok={audit.title ? titleOk : undefined} missing={!audit.title} />
+          <StatBox label="Description" value={audit.metaDescriptionLength ?? "—"} suffix="симв." target="150–160"
+            ok={audit.metaDescription ? descOk : undefined} missing={!audit.metaDescription} />
           <StatBox label="Слов на странице" value={audit.wordCount} target=">300" ok={audit.wordCount >= 300} />
-          <StatBox label="Тегов H1" value={audit.h1Count} target="1" ok={h1Ok} />
+          <StatBox label="Тегов H1" value={audit.h1Count} target="1" ok={audit.h1Count === 1} />
           <StatBox label="Тегов H2" value={audit.h2Count} target=">0" ok={audit.h2Count > 0} />
-          <StatBox label="Картинок без alt" value={audit.imagesWithoutAlt} target="0" ok={audit.imagesWithoutAlt === 0} invertOk />
+          <StatBox label="Картинок без alt" value={audit.imagesWithoutAlt} target="0"
+            ok={audit.imagesWithoutAlt === 0} invertOk />
         </div>
-      </div>
+      </Card>
 
-      {/* Actual title & description texts */}
+      {/* Actual texts */}
       {(audit.title || audit.metaDescription) && (
-        <div className="space-y-3">
-          <h3 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider flex items-center gap-2">
-            <Info className="h-3.5 w-3.5" /> Фактические тексты
-          </h3>
-          {audit.title && (
-            <div className="space-y-1">
-              <div className="text-xs text-muted-foreground flex justify-between">
-                <span>Title тег</span>
-                <span className={titleOk ? "text-emerald-500" : "text-yellow-500"}>{audit.titleLength} символов</span>
+        <Card className="bg-card border-border p-4 md:p-5">
+          <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider flex items-center gap-2 mb-3">
+            <Info className="h-3.5 w-3.5" /> Фактические тексты тегов
+          </p>
+          <div className="space-y-3">
+            {audit.title && (
+              <div>
+                <div className="flex justify-between text-xs mb-1">
+                  <span className="text-muted-foreground font-medium">Title</span>
+                  <span className={titleOk ? "text-emerald-500" : "text-yellow-500"}>{audit.titleLength} символов</span>
+                </div>
+                <div className="p-3 bg-secondary/40 rounded border border-border text-sm font-medium break-words">
+                  {audit.title}
+                </div>
               </div>
-              <div className="p-3 bg-secondary/30 rounded border border-border text-sm font-medium break-words">
-                {audit.title}
+            )}
+            {audit.metaDescription && (
+              <div>
+                <div className="flex justify-between text-xs mb-1">
+                  <span className="text-muted-foreground font-medium">Meta description</span>
+                  <span className={descOk ? "text-emerald-500" : "text-yellow-500"}>{audit.metaDescriptionLength} символов</span>
+                </div>
+                <div className="p-3 bg-secondary/40 rounded border border-border text-sm break-words leading-relaxed">
+                  {audit.metaDescription}
+                </div>
               </div>
-            </div>
-          )}
-          {audit.metaDescription && (
-            <div className="space-y-1">
-              <div className="text-xs text-muted-foreground flex justify-between">
-                <span>Meta description</span>
-                <span className={descOk ? "text-emerald-500" : "text-yellow-500"}>{audit.metaDescriptionLength} символов</span>
-              </div>
-              <div className="p-3 bg-secondary/30 rounded border border-border text-sm break-words leading-relaxed">
-                {audit.metaDescription}
-              </div>
-            </div>
-          )}
-        </div>
+            )}
+          </div>
+        </Card>
       )}
 
       {/* Issues */}
       {issues.length > 0 && (
-        <div className="space-y-2">
-          <h3 className="text-sm font-semibold flex items-center gap-2 border-b border-border pb-2">
+        <Card className="bg-card border-border p-4 md:p-5">
+          <h3 className="text-sm font-semibold flex items-center gap-2 mb-3">
             <AlertTriangle className="h-4 w-4 text-destructive" />
-            Найденные проблемы <span className="text-destructive ml-1 font-mono">{issues.length}</span>
+            Найденные проблемы
+            <Badge variant="outline" className="text-destructive border-destructive/40 font-mono text-xs ml-1">
+              {issues.length}
+            </Badge>
           </h3>
-          <ul className="space-y-2">
+          <div className="space-y-3">
             {issues.map((issue, i) => (
-              <li key={i} className="flex gap-3 bg-destructive/5 p-3 rounded border border-destructive/20 text-sm">
-                <AlertTriangle className="h-4 w-4 text-destructive shrink-0 mt-0.5" />
-                <span>{issue}</span>
-              </li>
+              <ExpandableItem key={i} index={i + 1} text={issue} type="issue" />
             ))}
-          </ul>
-        </div>
+          </div>
+        </Card>
       )}
 
       {/* Recommendations */}
-      {recommendations.length > 0 && (
-        <div className="space-y-2 pb-4">
-          <h3 className="text-sm font-semibold flex items-center gap-2 border-b border-border pb-2">
+      {otherRecs.length > 0 && (
+        <Card className="bg-card border-border p-4 md:p-5">
+          <h3 className="text-sm font-semibold flex items-center gap-2 mb-3">
             <CheckCircle2 className="h-4 w-4 text-emerald-500" />
-            Рекомендации <span className="text-emerald-500 ml-1 font-mono">{recommendations.length}</span>
+            Как исправить и улучшить
+            <Badge variant="outline" className="text-emerald-500 border-emerald-500/40 font-mono text-xs ml-1">
+              {otherRecs.length}
+            </Badge>
           </h3>
-          <ul className="space-y-2">
-            {recommendations.map((rec, i) => (
-              <li key={i} className="flex gap-3 bg-secondary/30 p-3 rounded border border-border text-sm">
-                <ChevronRight className="h-4 w-4 text-primary shrink-0 mt-0.5" />
-                <span>{rec}</span>
-              </li>
+          <div className="space-y-3">
+            {otherRecs.map((rec, i) => (
+              <ExpandableItem key={i} index={i + 1} text={rec} type="rec" />
             ))}
-          </ul>
-        </div>
+          </div>
+        </Card>
       )}
 
       {issues.length === 0 && (
-        <div className="flex items-center gap-3 p-4 bg-emerald-500/10 border border-emerald-500/30 rounded-lg text-emerald-500 text-sm font-medium">
-          <CheckCircle2 className="h-5 w-5 shrink-0" />
-          Серьёзных проблем не обнаружено — страница хорошо оптимизирована!
-        </div>
+        <Card className="bg-emerald-500/10 border-emerald-500/30 p-4">
+          <div className="flex items-center gap-3 text-emerald-500 text-sm font-medium">
+            <CheckCircle2 className="h-5 w-5 shrink-0" />
+            Серьёзных проблем не обнаружено — страница хорошо оптимизирована!
+          </div>
+        </Card>
       )}
+    </div>
+  );
+}
+
+function ExpandableItem({ index, text, type }: { index: number; text: string; type: "issue" | "rec" }) {
+  const [expanded, setExpanded] = useState(true);
+  const isLong = text.length > 200;
+  const preview = isLong && !expanded ? text.slice(0, 200) + "…" : text;
+
+  const borderClass = type === "issue"
+    ? "border-destructive/20 bg-destructive/5"
+    : "border-border bg-secondary/30";
+  const numClass = type === "issue"
+    ? "bg-destructive/20 text-destructive"
+    : "bg-primary/20 text-primary";
+
+  return (
+    <div className={`rounded-lg border p-3 ${borderClass}`}>
+      <div className="flex gap-3">
+        <span className={`shrink-0 h-5 w-5 rounded-full text-[10px] font-bold flex items-center justify-center mt-0.5 ${numClass}`}>
+          {index}
+        </span>
+        <div className="flex-1 min-w-0">
+          <p className="text-sm leading-relaxed break-words">{preview}</p>
+          {isLong && (
+            <button
+              onClick={() => setExpanded(!expanded)}
+              className="flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground mt-1.5 transition-colors"
+            >
+              {expanded
+                ? <><ChevronUp className="h-3 w-3" />Свернуть</>
+                : <><ChevronDown className="h-3 w-3" />Читать полностью</>}
+            </button>
+          )}
+        </div>
+      </div>
     </div>
   );
 }
@@ -333,44 +409,39 @@ function ScoreBadge({ score, size = "md" }: { score: number; size?: "md" | "lg" 
   let color = "bg-emerald-500/20 text-emerald-500 border-emerald-500/30";
   if (score < 50) color = "bg-destructive/20 text-destructive border-destructive/30";
   else if (score < 80) color = "bg-yellow-500/20 text-yellow-500 border-yellow-500/30";
-  const sizeClasses = size === "lg" ? "text-xl px-3 py-1" : "text-xs px-2 py-0.5";
-  return <Badge className={`font-mono border font-bold ${color} ${sizeClasses}`}>{score}</Badge>;
+  const sz = size === "lg" ? "text-xl px-3 py-1" : "text-xs px-2 py-0.5";
+  return <Badge className={`font-mono border font-bold ${color} ${sz}`}>{score}</Badge>;
 }
 
-function StatBox({
-  label, value, suffix = "", target, ok, missing = false, invertOk = false
-}: {
-  label: string; value: string | number; suffix?: string; target: string;
+function Metric({ label, value, alert }: { label: string; value: any; alert?: boolean }) {
+  return (
+    <div className="text-center">
+      <div className="text-xs text-muted-foreground">{label}</div>
+      <div className={`font-mono font-bold text-base ${alert ? "text-destructive" : "text-foreground"}`}>{value}</div>
+    </div>
+  );
+}
+
+function StatBox({ label, value, suffix = "", target, ok, missing = false, invertOk = false }: {
+  label: string; value: any; suffix?: string; target: string;
   ok?: boolean; missing?: boolean; invertOk?: boolean;
 }) {
-  const isOk = invertOk ? !ok : ok;
-  let borderColor = "border-border bg-secondary/30";
-  let valueColor = "text-foreground";
-
-  if (missing) {
-    borderColor = "border-destructive/30 bg-destructive/5";
-    valueColor = "text-destructive";
-  } else if (ok === false && !invertOk) {
-    borderColor = "border-yellow-500/30 bg-yellow-500/5";
-    valueColor = "text-yellow-500";
-  } else if (ok === true && !invertOk) {
-    borderColor = "border-emerald-500/20 bg-emerald-500/5";
-    valueColor = "text-emerald-500";
-  } else if (invertOk && ok === true) {
-    borderColor = "border-destructive/30 bg-destructive/5";
-    valueColor = "text-destructive";
-  } else if (invertOk && ok === false) {
-    borderColor = "border-emerald-500/20 bg-emerald-500/5";
-    valueColor = "text-emerald-500";
-  }
+  let border = "border-border bg-secondary/30";
+  let val = "text-foreground";
+  if (missing) { border = "border-destructive/30 bg-destructive/5"; val = "text-destructive"; }
+  else if (!invertOk && ok === true) { border = "border-emerald-500/20 bg-emerald-500/5"; val = "text-emerald-500"; }
+  else if (!invertOk && ok === false) { border = "border-yellow-500/30 bg-yellow-500/5"; val = "text-yellow-500"; }
+  else if (invertOk && value > 0) { border = "border-destructive/30 bg-destructive/5"; val = "text-destructive"; }
+  else if (invertOk && value === 0) { border = "border-emerald-500/20 bg-emerald-500/5"; val = "text-emerald-500"; }
 
   return (
-    <div className={`p-3 rounded-lg border ${borderColor}`}>
+    <div className={`p-3 rounded-lg border ${border}`}>
       <div className="text-xs text-muted-foreground mb-1 leading-tight">{label}</div>
-      <div className={`text-xl font-bold font-mono ${valueColor}`}>
-        {missing ? "—" : value}{suffix && !missing ? <span className="text-sm font-normal ml-1">{suffix}</span> : null}
+      <div className={`text-xl font-bold font-mono ${val}`}>
+        {missing ? "—" : value}
+        {!missing && suffix ? <span className="text-sm font-normal ml-1 opacity-70">{suffix}</span> : null}
       </div>
-      <div className="text-[10px] text-muted-foreground mt-1 opacity-70">Норма: {target}</div>
+      <div className="text-[10px] text-muted-foreground mt-1 opacity-60">Норма: {target}</div>
     </div>
   );
 }
